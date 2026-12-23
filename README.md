@@ -1,41 +1,49 @@
-# Space Weather ML — V0.1
-
-NOAA SWPC → Python 3.12 → Supabase PostgreSQL → GitHub Actions.
-No frontend, models, Python dependencies, or paid infrastructure.
-
-## Quick start
-
-1. Extract this patch into the root of your Git repository. Keep your existing
-   AGENTS.md and PROJECT_SCOPE.md. If any file already exists, merge rather than
-   overwrite personal configuration (particularly .gitignore).
-2. Create a **Free** Supabase project. In SQL Editor, run
-   `sql/001_data_foundation.sql`. Optionally run `sql/verify_foundation.sql`
-   to test the schema, deduplication and permissions; it rolls back test records.
-3. In the Supabase project's Connect/API Keys settings, obtain the HTTPS project
-   URL and a backend **secret key** (sb_secret_...), or legacy service_role JWT.
-4. In your **public** GitHub repository: Settings → Secrets and variables →
-   Actions → New repository secret. Add:
-   - `SUPABASE_URL`: https://YOUR_PROJECT_REF.supabase.co
-   - `SUPABASE_KEY`: your backend key (never a publishable/anon key).
-5. Commit the patch to the default branch. Actions → Collect solar wind →
-   Run workflow. Inspect the job output and Supabase tables. Scheduled runs
-   follow at minutes 07, 22, 37, and 52 UTC each hour. GitHub may delay/skip runs.
-6. Run again and check that unchanged data does not generate duplicate rows.
-   A first collection may retrieve nearly a full day of telemetry.
-
-### Local tests and manual collection
-
+Space Weather ML — V0.2
+NOAA SWPC → Python 3.12 → Supabase PostgreSQL → Python JSON export → React / Plotly.js → GitHub Pages.
+No ML models, Python dependencies, or paid infrastructure.
+V0.2 dashboard
+See PATCH_INSTRUCTIONS.md for browser-only installation, deployment, validation and rollback.
+The public site publishes measurements only after successful collection, build and export.
+Full-resolution observations are retained in the database; the bounded snapshot shows the past 30 days with 5- and 30-minute sampling for older data.
+Local dashboard development
+From the repository root, apply sql/002_dashboard_export.sql to Supabase first.
+With backend secrets set only in the terminal, run:
+```sh
+python -m collector.export_dashboard frontend/public/data.json
+cd frontend
+npm ci
+npm test
+npm run dev
+```
+The generated data file is ignored by Git. Use Node 22 (22.12+). Build with npm run build; the relative base path supports GitHub Pages repository URLs.
+V0.1 foundation (unchanged)
+Quick start
+Extract this patch into the root of your Git repository. Keep your existing
+AGENTS.md and PROJECT_SCOPE.md. If any file already exists, merge rather than
+overwrite personal configuration (particularly .gitignore).
+Create a Free Supabase project. In SQL Editor, run
+`sql/001_data_foundation.sql`. Optionally run `sql/verify_foundation.sql`
+to test the schema, deduplication and permissions; it rolls back test records.
+In the Supabase project's Connect/API Keys settings, obtain the HTTPS project
+URL and a backend secret key (sb_secret_...), or legacy service_role JWT.
+In your public GitHub repository: Settings → Secrets and variables →
+Actions → New repository secret. Add:
+`SUPABASE_URL`: https://YOUR_PROJECT_REF.supabase.co
+`SUPABASE_KEY`: your backend key (never a publishable/anon key).
+Commit the patch to the default branch. Actions → Collect solar wind →
+Run workflow. Inspect the job output and Supabase tables. Scheduled runs
+follow at minutes 07, 22, 37, and 52 UTC each hour. GitHub may delay/skip runs.
+Run again and check that unchanged data does not generate duplicate rows.
+A first collection may retrieve nearly a full day of telemetry.
+Local tests and manual collection
 From the repository root, with Python 3.12:
-
 ```sh
 python -m unittest discover -s tests -v
 python -m collector
 ```
-
 The second command requires SUPABASE_URL and SUPABASE_KEY as environment
 variables. Use a protected local environment or prompted entry, not committed
 files or shell-history plaintext. For PowerShell, e.g.:
-
 ```powershell
 $env:SUPABASE_URL = Read-Host "Supabase project URL"
 $env:SUPABASE_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Backend key" -AsSecureString)).Password
@@ -43,17 +51,12 @@ python -m collector
 Remove-Item Env:SUPABASE_KEY
 Remove-Item Env:SUPABASE_URL
 ```
-
-## Source contract
-
+Source contract
 Official replacement data feeds (NOAA notice SCN 26-21 documents retirement of the
 former solar-wind products and the new 1-day windows):
-
-| Feed | URL | JSON fields → units |
-|---|---|---|
-| Wind | https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json | proton_speed (km/s), proton_density (cm⁻³), proton_temperature (K) |
-| Mag | https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json | bx_gsm, by_gsm, bz_gsm, bt (all nT) |
-
+Feed	URL	JSON fields → units
+Wind	https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json	proton_speed (km/s), proton_density (cm⁻³), proton_temperature (K)
+Mag	https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json	bx_gsm, by_gsm, bz_gsm, bt (all nT)
 Both return arrays of objects, with time_tag, source, active and (observed live)
 overall_quality. Source identifies the spacecraft, active indicates NOAA's
 active designation at the observation time, and quality is stored as supplied
@@ -61,47 +64,42 @@ without interpreting its codes. Timestamps without offsets represent UTC.
 The cadence is nominally 1 minute per spacecraft; offsets, missing minutes,
 and multiple spacecraft are normal. Live inspection confirmed ~24 hours of
 data, ACE/SOLAR1/IMAP, and occasionally conflicting duplicate records.
-
 References:
-- https://www.weather.gov/media/notification/pdf_2026/scn26-21_Data_Format_Changes_Impacting_SWPC_Products.pdf
-- https://www.swpc.noaa.gov/products/real-time-solar-wind
-
-## Storage and behavior
-
-- `swml_observations`: one record per feed + source + exact UTC timestamp.
-  Plasma and magnetic streams remain separate (no forced join or rounding).
-  Measurement columns have units in their names. First ingestion time is
-  immutable; updated_at changes only on a correction. NOAA nulls remain null.
-- `swml_pipeline_runs`: UUID, UTC start/end, status, GitHub run/attempt, per-feed
-  row counts, source time bounds, current active measured-data age, database
-  size, errors. Run statuses: running, success, partial, failed.
-- Each run replays the full overlapping ~24h window. Interior gaps and missed
-  polls are automatically recovered if NOAA still serves those records. It
-  does not fill genuine upstream gaps or recover beyond the live feed window.
-- Malformed rows are rejected (invalid timestamp, source, type, nonfinite
-  number, negative magnitude/density/speed/temperature, oversized value).
-  Null measurements remain valid observations, including all-null rows.
-  Source quality flags are retained, not used to invent replacement values.
-- Duplicate keys in one response prefer the most complete record; ties use
-  first response order. Conflicts are counted and warned. Across runs the
-  latest supplied valid row may correct values (including changing to null).
-- PostgreSQL conditional upserts write newly seen or changed observations only.
-  Counts include received, valid, malformed, duplicate, partial, all-null,
-  submitted and changed; changed includes inserts and updates, not just
-  inserts. If an HTTP request committed but the reply was lost, retry remains
-  idempotent and changed reports the final attempt only.
-- Each feed is independent. A failed feed does not prevent the other being
-  stored. HTTP timeout 20s, up to 3 attempts with 1s/2s retry delays for
-  transient errors. Missing/old (>30 min) active data, malformed records or
-  failed requests cause nonzero exit; valid available rows are still stored.
-  Freshness means at least one non-null active observation, not verified
-  instrument quality. Database outages prevent durable log writes; consult
-  GitHub run output. Hard cancellation can leave status running.
-- All tables have RLS enabled, no public read/write grants; RPC execution
-  restricted to service_role (invoker permissions). No client key or frontend.
-
-### Verify results (SQL Editor)
-
+https://www.weather.gov/media/notification/pdf_2026/scn26-21_Data_Format_Changes_Impacting_SWPC_Products.pdf
+https://www.swpc.noaa.gov/products/real-time-solar-wind
+Storage and behavior
+`swml_observations`: one record per feed + source + exact UTC timestamp.
+Plasma and magnetic streams remain separate (no forced join or rounding).
+Measurement columns have units in their names. First ingestion time is
+immutable; updated_at changes only on a correction. NOAA nulls remain null.
+`swml_pipeline_runs`: UUID, UTC start/end, status, GitHub run/attempt, per-feed
+row counts, source time bounds, current active measured-data age, database
+size, errors. Run statuses: running, success, partial, failed.
+Each run replays the full overlapping ~24h window. Interior gaps and missed
+polls are automatically recovered if NOAA still serves those records. It
+does not fill genuine upstream gaps or recover beyond the live feed window.
+Malformed rows are rejected (invalid timestamp, source, type, nonfinite
+number, negative magnitude/density/speed/temperature, oversized value).
+Null measurements remain valid observations, including all-null rows.
+Source quality flags are retained, not used to invent replacement values.
+Duplicate keys in one response prefer the most complete record; ties use
+first response order. Conflicts are counted and warned. Across runs the
+latest supplied valid row may correct values (including changing to null).
+PostgreSQL conditional upserts write newly seen or changed observations only.
+Counts include received, valid, malformed, duplicate, partial, all-null,
+submitted and changed; changed includes inserts and updates, not just
+inserts. If an HTTP request committed but the reply was lost, retry remains
+idempotent and changed reports the final attempt only.
+Each feed is independent. A failed feed does not prevent the other being
+stored. HTTP timeout 20s, up to 3 attempts with 1s/2s retry delays for
+transient errors. Missing/old (>30 min) active data, malformed records or
+failed requests cause nonzero exit; valid available rows are still stored.
+Freshness means at least one non-null active observation, not verified
+instrument quality. Database outages prevent durable log writes; consult
+GitHub run output. Hard cancellation can leave status running.
+All tables have RLS enabled, no public read/write grants; RPC execution
+restricted to service_role (invoker permissions). No client key or frontend.
+Verify results (SQL Editor)
 ```sql
 select started_at, status, stats, errors
 from public.swml_pipeline_runs order by started_at desc limit 5;
@@ -111,39 +109,33 @@ from public.swml_observations group by feed, source order by feed, source;
 
 select pg_size_pretty(pg_database_size(current_database())) as database_size;
 ```
-
 An abandoned running log can be identified by old started_at and the
 corresponding GitHub run ID. No automated telemetry deletion is performed.
-
-## Free-tier guardrails
-
-- Free standard Linux runners require a public repository for unlimited
-  included Actions minutes; do not rely on private-repo free minutes for
-  96 scheduled runs/day. Scheduled public workflows can be disabled after
-  60 days without repository activity; re-enable them when needed.
-- Supabase Free: 500 MB database/project, 5 GB uncached egress, two active
-  projects, possible pausing after inactivity. This collector downloads from
-  NOAA, uploads compact batches to Supabase, and reads only small RPC responses.
-- At observed ~8,000 rows/day, ~3 million rows/year are possible. Real disk
-  growth depends on row/index overhead, corrections, maintenance, and platform
-  storage. Monitor actual size weekly; capacity may be reached well before
-  one year. At 350 MB the collector warns; at 450 MB it blocks observation
-  writes (conservative headroom, not a perfect hard quota guarantee) and
-  records a failed run. No automatic deletion; plan and verify a compressed
-  archive before reaching the limit. No archive implementation in this patch.
-- No running service, persistent Actions artifact, or paid dependency.
-
+Free-tier guardrails
+Free standard Linux runners require a public repository for unlimited
+included Actions minutes; do not rely on private-repo free minutes for
+96 scheduled runs/day. Scheduled public workflows can be disabled after
+60 days without repository activity; re-enable them when needed.
+Supabase Free: 500 MB database/project, 5 GB uncached egress, two active
+projects, possible pausing after inactivity. This collector downloads from
+NOAA, uploads compact batches to Supabase, and reads only small RPC responses.
+At observed ~8,000 rows/day, ~3 million rows/year are possible. Real disk
+growth depends on row/index overhead, corrections, maintenance, and platform
+storage. Monitor actual size weekly; capacity may be reached well before
+one year. At 350 MB the collector warns; at 450 MB it blocks observation
+writes (conservative headroom, not a perfect hard quota guarantee) and
+records a failed run. No automatic deletion; plan and verify a compressed
+archive before reaching the limit. No archive implementation in this patch.
+No running service, persistent Actions artifact, or paid dependency.
 Sources: https://supabase.com/pricing ;
 https://docs.github.com/en/actions/concepts/billing-and-usage ;
 https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows
-
-## Verification performed locally
-
-- 16 Python unit tests, using mocked HTTP/Supabase: passed.
-- Both live NOAA requests and parsing: passed, approximately 4,000 rows/feed.
-- Workflow YAML parsed and schedule/command checked.
-- Migration/reapplication and SQL verification executed using local PostgreSQL
-  via PGlite, including service_role privileges, repeat/correction behavior,
-  run-log insert/update, anonymous denial and rollback: passed.
-- No live Supabase writes or GitHub Actions execution performed. Run the
-  deployment checks above before declaring V0.1 operational.
+Verification performed locally
+16 Python unit tests, using mocked HTTP/Supabase: passed.
+Both live NOAA requests and parsing: passed, approximately 4,000 rows/feed.
+Workflow YAML parsed and schedule/command checked.
+Migration/reapplication and SQL verification executed using local PostgreSQL
+via PGlite, including service_role privileges, repeat/correction behavior,
+run-log insert/update, anonymous denial and rollback: passed.
+No live Supabase writes or GitHub Actions execution performed. Run the
+deployment checks above before declaring V0.1 operational.
