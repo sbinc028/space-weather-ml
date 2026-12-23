@@ -7,6 +7,7 @@ import sys
 
 from .noaa import FEEDS, number, utc_timestamp
 from .store import Store
+from .aurora import publish_aurora
 
 MAX_ROWS = 60_000
 MAX_BYTES = 8 * 1024 * 1024
@@ -83,11 +84,13 @@ def main():
         as_of = datetime.now(timezone.utc)
         snapshot = store.http(store.base + "rpc/swml_dashboard_snapshot", method="POST",
                               headers=store.headers, payload={"p_as_of": as_of.isoformat()})
-        write_dataset(make_dataset(snapshot, as_of), sys.argv[1] if len(sys.argv) > 1 else "frontend/public/data.json")
+        path = Path(sys.argv[1] if len(sys.argv) > 1 else "frontend/public/data.json")
+        write_dataset(make_dataset(snapshot, as_of), path)
     except Exception as exc:
         # Do not emit arbitrary database response text or request credentials.
         print(f"Dashboard export failed: {type(exc).__name__}", file=sys.stderr)
         return 1
+    publish_aurora(path.with_name("aurora.json"))
     return 0
 
 

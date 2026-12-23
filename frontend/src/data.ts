@@ -13,7 +13,7 @@ export const MEASUREMENTS = [
   {feed:'mag',index:2,label:'Bz',unit:'nT',color:'#d967a6',description:'North–south magnetic field in GSM coordinates; negative values point south.'},
   {feed:'mag',index:3,label:'Total field · Bt',unit:'nT',color:'#62ad67',description:'Overall magnetic field magnitude, independent of direction.'}
 ] as const;
-export type Measurement = typeof MEASUREMENTS[number];
+export type Measurement = {feed:Feed;index:number;label:string;unit:string;color:string;description:string};
 const timestamp = (x:unknown): x is string => typeof x==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(x) && Number.isFinite(Date.parse(x));
 const object = (x:unknown): x is Record<string,unknown> => !!x && typeof x==='object' && !Array.isArray(x);
 const nullableTime = (x:unknown) => x===null || timestamp(x);
