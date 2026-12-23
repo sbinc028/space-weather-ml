@@ -1,9 +1,13 @@
-# Changelog
-
-## V0.1 — Data foundation
-- Collect current NOAA RTSW one-minute plasma and GSM magnetic data.
-- Preserve exact UTC timestamps, spacecraft source, active and quality metadata.
-- Persist telemetry and run diagnostics in Supabase with conditional upserts,
-  full-window gap recovery, bounded retries, RLS and capacity guardrails.
-- Schedule collector via GitHub Actions; add Python unit tests and SQL verification.
-- No frontend or ML changes.
+Changelog
+V0.2 — Interactive dashboard
+Add read-only, service-role-only 30-day sampled snapshot export; no data retention changes.
+Publish a responsive React/TypeScript/Plotly dashboard on successful collection via GitHub Pages.
+Seven measurements, spacecraft comparisons, UTC freshness, quality diagnostics, range filters, and light/dark themes.
+Add bounded export and frontend tests, browser-only deployment and rollback instructions.
+V0.1 — Data foundation
+Collect current NOAA RTSW one-minute plasma and GSM magnetic data.
+Preserve exact UTC timestamps, spacecraft source, active and quality metadata.
+Persist telemetry and run diagnostics in Supabase with conditional upserts,
+full-window gap recovery, bounded retries, RLS and capacity guardrails.
+Schedule collector via GitHub Actions; add Python unit tests and SQL verification.
+No frontend or ML changes.
