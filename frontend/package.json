@@ -1,0 +1,25 @@
+{
+  "name": "space-weather-ml",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && node check-build.mjs",
+    "test": "node --import tsx --test src/data.test.ts"
+  },
+  "dependencies": {
+    "plotly.js-basic-dist-min": "3.3.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.1",
+    "@types/plotly.js": "3.0.8",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "vite": "7.2.2"
+  }
+}
