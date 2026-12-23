@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client';
 import Chart from './Chart';
 import {MEASUREMENTS,RANGES,age,freshness,latest,parseDataset,sources,utc,windowRows,type Dataset,type Range} from './data';
 import {COLORS,PRESSURE,pressureRows,parseAurora,type Aurora} from './observatory';
-import Explore from './Explore';
+import ExploreHub from './ExploreHub';
 import './style.css';
 const MagneticVector=React.lazy(()=>import('./MagneticVector'));
 
@@ -63,7 +63,7 @@ function App(){
       <div className="status-action"><span className="eyebrow">Snapshot status</span><strong className={error||publicationStale?'warning':'good'}>{error?'Refresh failed':!data?'Unavailable':publicationStale?'Delayed': 'Published'}</strong><button onClick={()=>setReload(n=>n+1)} disabled={loading}>{loading?'Loading…':'↻ Refresh'}</button></div>
     </section>
     {error&&<p role="alert" className="notice">{error}. {data?'Showing the last loaded snapshot.':'Run the collection/deployment workflow to publish observations.'}</p>}
-    {!data?<section className="empty" aria-live="polite">{loading?'Loading NOAA observations…':'No published data available.'}</section>:tab==='explore'?<Explore data={data} all={all} now={now} aurora={aurora} auroraError={auroraError} auroraLoading={auroraLoading}/>:<>
+    {tab==='explore'?<ExploreHub data={data??{schema:1,as_of:'',published_at:'',last_success:null,latest_run:null,rows:[]}} all={all} now={now} aurora={aurora} auroraError={auroraError} auroraLoading={auroraLoading} dark={dark}/>:!data?<section className="empty" aria-live="polite">{loading?'Loading NOAA observations…':'No published data available.'}</section>:<>
       <section className="toolbar">
         <div><h2>Solar wind measurements</h2><p>Current: latest observed record per spacecraft. Charts end at {utc(data.as_of)}.</p></div>
         <div className="range" aria-label="Time range">{(Object.keys(RANGES) as Range[]).map(r=><button key={r} className={range===r?'selected':''} aria-pressed={range===r} onClick={()=>setRange(r)}>{r}</button>)}</div>

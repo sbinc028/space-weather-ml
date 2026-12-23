@@ -77,11 +77,14 @@ GitHub Pages does not execute Python or provide server-side application logic. R
 | **V0.1 — Data foundation** | NOAA → Python → Supabase PostgreSQL; GitHub Actions polling; data validation, deduplication, logging and gap recovery | Repeatable, unattended ingestion; UTC-correct records; no duplicate keys; tested recovery |
 | **V0.2 — React dashboard** | Vite/React/TypeScript app on GitHub Pages; Plotly.js sensor charts; filters, historical exploration, freshness and expandable technical panel | Accessible public URL; responsive UI; no client-side secrets; correct handling of stale/missing data |
 | **V0.2.1 — Interactive Space Observatory** | Default Explore tab with schematic Sun–Earth/L1 map, data-driven wind animation, illustrative magnetosphere, NOAA OVATION polar map and spacecraft missions; Science tab preserves V0.2 and adds GSM vector and approximate proton dynamic pressure | Both views work, original charts preserved, scientific assumptions visible, isolated optional aurora export, no database changes or added operating cost |
+| **V0.2.2 — Space Science Playground** | Explore secondary navigation: Live Observatory (with separate sandbox), five browser-only interactive labs, Space Academy quizzes, facts and local mission badges | Calculations and isolation tested; responsive interactive UI, progress stored locally with graceful fallback; no new services, credentials or ML |
 | **V0.3 — Anomaly detection** | Statistical baseline + scikit-learn Isolation Forest; anomaly intervals, scores, explanations and comparisons | Reproducible analysis, temporal holdout checks and clearly explained limitations |
 | **V0.4 — Online ML** | River-based incremental learning and drift monitoring; persistent model state; fixed-vs-online comparison | Deterministic replay; state recovery; evidence-based performance comparison |
 | **V0.5 — Predictive ML** | Kp/disturbance target alignment; scikit-learn baseline + XGBoost; forecast display and time-aware evaluation | Documented out-of-time evaluation, defined horizon, comparison against naive baseline |
 
 Do not implement features ahead of their planned version merely because the library is available.
+
+V0.2.2 is the final planned educational UI expansion before V0.3. All experiments are illustrative, never operational forecasts, and remain independent of live data and Science. Education remains available when observations are missing.
 
 ## 6. Quality, security and data retention
 

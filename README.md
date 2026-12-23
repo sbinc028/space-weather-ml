@@ -1,7 +1,11 @@
-# Space Weather ML — V0.2
+# Space Weather ML — V0.2.2
 
 NOAA SWPC → Python 3.12 → Supabase PostgreSQL → Python JSON export → React / Plotly.js → GitHub Pages.
 No ML models, Python dependencies, or paid infrastructure.
+
+## V0.2.2 Space Science Playground
+
+Explore now has Live Observatory (NOAA readings or clearly labeled local sandbox), five interactive science labs, and Space Academy (18 randomized quiz questions and seven browser-local badges). The labs can use recent in-range NOAA readings as starting values but never change them. Academy stores only earned badge identifiers, with a session-only fallback. Science remains independent. No setup or new services required. See [scientific notes](frontend/SCIENCE_NOTES.md).
 
 ## V0.2 dashboard
 

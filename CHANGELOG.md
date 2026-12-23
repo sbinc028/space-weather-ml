@@ -1,3 +1,10 @@
+# V0.2.2 — Space Science Playground
+
+- Explore: Live Observatory, Science Playground and Space Academy.
+- Five interactive labs, 18 quiz questions, seven local mission badges.
+- Separate sandbox state, pause controls, educational fallback without telemetry; shared pressure/shield and lazy 3D vector.
+- No dependency, data, workflow, Supabase or secret changes.
+
 # V0.2.1 — Interactive Space Observatory
 
 - Explore and Science views; schematic spacecraft, solar wind, magnetosphere, mission detail and NOAA OVATION polar map.
