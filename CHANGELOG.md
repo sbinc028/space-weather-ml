@@ -1,3 +1,10 @@
+# V0.3 — Statistical & ML anomaly detection
+
+- Bounded spacecraft-specific five-minute features, robust baseline, Isolation Forest, chronological holdout and training-fitted PCA.
+- Daily best-effort cached training, routine batch scoring, bounded static ML JSON; ML failures isolated from telemetry publication.
+- Machine Learning tab with timelines, inspector, model comparison, PCA and optional Science overlay.
+- Add read-only SQL RPC; existing telemetry and secrets unchanged.
+
 # V0.2.2 — Space Science Playground
 
 - Explore: Live Observatory, Science Playground and Space Academy.

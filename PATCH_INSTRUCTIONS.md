@@ -1,41 +1,66 @@
-# V0.2.2 patch — install using GitHub website
-
-Apply to your **working V0.2.1 repository**. This ZIP is an incremental patch, not a complete project.
+# V0.3 patch — apply to working V0.2.2
 
 ## 1. Back up
-GitHub repository → Code → Download ZIP. Keep that V0.2.1 backup. Extract the new patch separately.
+Download your current repository using GitHub **Code → Download ZIP**. Keep the existing deployed version and secrets; no telemetry is changed.
 
-## 2. Upload
-In GitHub's Code tab, open each folder below, select Add file → Upload files, drag the corresponding extracted files into that folder, then Commit changes. Match the names and directories exactly; do not upload the ZIP or an extra outer folder. Replace existing files of the same name. For a single existing file you may also use its pencil icon to replace its content.
+## 2. Supabase first
+Open your existing project → SQL Editor → New query. Copy the complete contents of `sql/003_ml_snapshot.sql`, then Run. Safe to rerun. Keep migrations 001 and 002. This adds only a read-only service-role RPC; no new tables, grants to public roles, or stored ML binaries.
 
-| Directory | Add | Replace |
-|---|---|---|
-| root | — | CHANGELOG.md, PROJECT_SCOPE.md, README.md, PATCH_INSTRUCTIONS.md |
-| frontend/ | SCIENCE_NOTES.md | package.json, package-lock.json |
-| frontend/src/ | academy.ts, playground.ts, playground.test.ts, ExploreHub.tsx, LabControls.tsx, Playground.tsx, SpaceAcademy.tsx | Explore.tsx, MagneticVector.tsx, main.tsx, style.css |
+Optional coverage audit (run before deployment):
+```sql
+select feed, source, count(*) as rows, min(observed_at), max(observed_at),
+       count(*) filter (where case when feed='wind'
+          then speed_km_s is null or density_cm3 is null or temperature_k is null
+          else bx_gsm_nt is null or by_gsm_nt is null or bz_gsm_nt is null or bt_nt is null end) as incomplete
+from public.swml_observations
+where observed_at >= now()-interval '14 days'
+group by feed,source order by source,feed;
+```
+For cadence, run:
+```sql
+with recent as (
+ select feed,source,observed_at-lag(observed_at) over
+ (partition by feed,source order by observed_at) as gap
+ from public.swml_observations where observed_at >= now()-interval '14 days'
+)
+select feed,source, percentile_cont(0.5) within group (order by extract(epoch from gap)) as median_seconds,
+ count(*) filter(where gap>interval '2 minutes') as long_gaps from recent group by feed,source;
+```
+Verify bounded snapshot with `select jsonb_array_length(public.swml_ml_snapshot(now()));`. Anomaly outputs are intentionally published to static ml.json, not written to Supabase. Existing measurement retention is unchanged.
 
-No files deleted. No changes to AGENTS.md, Python, SQL, database, workflows or GitHub Secrets. No new dependencies (package version metadata alone changes).
+## 3. GitHub website
+Extract the patch locally. Upload files into their matching repository directories using **Add file → Upload files**. For a new directory, GitHub **Add file → Create new file** accepts e.g. `ml/features.py`; paste the file contents and commit. Replace existing files by uploading with the same name or using the file's pencil edit button. Do not upload the ZIP itself or a containing folder.
 
-## 3. Deploy
-1. After all files are committed, go to Actions → Collect solar wind → Run workflow → default branch → Run workflow.
-2. Wait for collect, publish and deploy jobs to succeed. The existing workflow runs npm ci, tests, production build and the export.
-3. Settings → Pages must remain GitHub Actions. Click Visit site; Ctrl+F5 to refresh.
-4. Supabase: no SQL required. Secrets: no new or changed values. Workflow: no YAML changes.
+New:
+- `ml/__init__.py`, `ml/features.py`, `ml/model.py`, `ml/publish.py`
+- `requirements-ml.txt`
+- `sql/003_ml_snapshot.sql`
+- `tests/test_ml.py`
+- `frontend/src/mlData.ts`, `frontend/src/mlData.test.ts`, `frontend/src/MLPlot.tsx`, `frontend/src/MachineLearning.tsx`
 
-## 4. Owner acceptance checklist
-- Explore → Live Observatory: spacecraft readings, freshness, mission cards, aurora map, Sun fact; wind animation pauses for stale or missing plasma.
-- Switch to Sandbox, change speed/density/Bz, pause/resume animation; check simulated labels and unchanged actual mission readings and NOAA forecast. Return to Live; raw observations return.
-- Playground: race start/pause/resume/replay/reset and use current; shield speed and density alter pressure; orientation direction; aurora select species/altitude and pause; magnetic vector rotate/zoom/reset with magnitude and Bz; scale mode, zoom, click objects, log/linear. Leave animated labs and return; no leftover animation.
-- Academy: complete/replay quiz, discover facts, unlock badges, navigate or reload and check persistence; reset locally. Block storage if desired and confirm play still works.
-- Check keyboard navigation and range sliders; light/dark; narrow mobile and desktop; reduced-motion mode.
-- Science: original seven charts plus pressure, source and range filters, GSM historical vector, zoom/reset, pipeline health. Sandbox must not affect data.
-- Confirm successful scheduled run after deployment.
+Modified:
+- `frontend/package.json`, `frontend/package-lock.json`
+- `frontend/src/main.tsx`, `frontend/src/Chart.tsx`, `frontend/src/style.css`
+- `.github/workflows/collect.yml` (navigate manually to .github → workflows → collect.yml → pencil; replace entire file)
+- `.gitignore`, `README.md`, `PROJECT_SCOPE.md`, `CHANGELOG.md`, `PATCH_INSTRUCTIONS.md`
 
-## 5. Troubleshooting / rollback
-- npm ci error: verify both package metadata files were uploaded. Build error: verify all new source files and exact case.
-- Old website: check deploy status, then hard refresh. Data missing/stale: inspect Actions export; experiments still work without published observations. Use-current is disabled if required data are stale, missing or beyond lab bounds.
-- 3D requires WebGL; numeric readings remain available. Reduced motion skips the race animation to the completed state and disables decorative continuous motion.
-- To roll back, re-upload replaced files from the V0.2.1 backup, remove only the new files listed above, rerun the workflow and refresh. No database rollback.
+Deleted: none. Upload the workflow **last** to prevent partial deployment.
+No new GitHub Secrets. Keep existing SUPABASE_URL and SUPABASE_KEY. Python dependencies install automatically in publish; frontend dependencies unchanged.
 
-## Local verification
-Reconstructed the frontend from the supplied V0.2.1 patch and the prior V0.2 ZIP (original Vite config, build checks and data tests). Node 24: 18 tests passed (8 regressions + 10 new), TypeScript and Vite production build passed, relative Pages-path and bundle credential/configuration checks passed. Existing Plotly chunk size warning remains. Browser smoke test could not launch: Chromium executable missing. Desktop/mobile visual and interactive verification, actual NOAA/Supabase workflow and live deployment remain to be checked by the owner. Python not retested because backend is unchanged and the full V0.1 sources were not supplied.
+## 4. Initial training and deployment
+GitHub → Actions → Collect solar wind → Run workflow → main. Collection runs as before, then publishing installs ML dependencies, restores model cache, runs tests, scores ML, publishes assets and deploys. No separate training workflow is needed. First successful eligible run trains models; UTC daily cutoff means insufficient history on first day is normal.
+
+Open run logs → publish → Score and publish ML. Look for ML publication: ready or warming_up, and per-spacecraft counts. If dependencies or ML fail, the normal dashboard still publishes. Check the step warning and Supabase migration; do not change secrets if normal collector works. Cache save failure causes retraining on subsequent runs; it does not affect telemetry.
+
+## 5. Acceptance checklist
+- Existing Explore and Science tabs, learning activities and sensor charts work.
+- Machine Learning tab loads; source selector and 6h/24h/72h/7d filters work.
+- If ready: click timeline/measurement/PCA points and interval selector; inspect deviations and model comparison.
+- Science: enable ML anomalies; orange diamonds identify flagged original observations.
+- Check dark/light, mobile, stale/empty or warming-up status.
+- Check site URL + `ml.json` for current snapshot, model version, quality counts and training/validation/holdout periods.
+- Confirm training ends before validation and validation ends before holdout; no labels or forecasts claimed.
+- If warming up, run again after sufficient history accumulates and the next UTC day starts. See README for sample gates.
+
+## 6. Rollback
+Use GitHub History to restore previous contents of modified files (or your backup); remove newly added files if desired. Restore workflow first, then manually run collection. Optional SQL cleanup: `drop function if exists public.swml_ml_snapshot(timestamptz);` This does not delete telemetry. GitHub Actions caches may be deleted through Actions → Caches; no need to change existing secrets.

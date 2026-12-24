@@ -1,7 +1,29 @@
-# Space Weather ML — V0.2.2
+# Space Weather ML — V0.3
 
 NOAA SWPC → Python 3.12 → Supabase PostgreSQL → Python JSON export → React / Plotly.js → GitHub Pages.
-No ML models, Python dependencies, or paid infrastructure.
+No paid infrastructure. V0.3 adds pinned NumPy and scikit-learn dependencies to the optional ML publication job.
+
+## V0.3 anomaly detection
+
+Five-minute UTC bins use the latest original measurement per feed and spacecraft, with both feeds required. Score timestamp is the completed bin end (both originals precede it). No forward filling, interpolation or cross-spacecraft pairing. Missing, invalid and absent bins reset six-bin rolling history. Counts are sampled records, not raw one-minute population; SQL audit in PATCH_INSTRUCTIONS.md reports original cadence and coverage. NOAA quality codes are not interpreted as ground truth.
+
+Features (ordered, f1): speed km/s; ln(1+density in cm⁻³); ln(1+temperature in K); total field nT; clipped −Bz/Bt (southward fraction); speed change over previous 5 min (km/s); population SD of field over six consecutive bins (30 min, nT). Logs reduce skew; orientation captures field direction without duplicating all components. Proton pressure (1.67262192369e−6 × density × speed² nPa) and all raw components are descriptive only; pressure, Bx/By, rolling means/medians and extra derivatives are excluded to avoid redundant weighting. An inspector deviation is descriptive, not an Isolation Forest explanation or causal attribution.
+
+- Bounded read: 14 days, max 60,000 sampled feed rows. UTC midnight cutoff; each spacecraft independently splits available elapsed time 60/20/20 into training/validation/holdout. Minimum usable bins: 288/72/72. Only complete bins before the daily cutoff are fit; holdout and live scores use frozen training & validation parameters. No shuffled split.
+- Statistical: max absolute robust deviation from training median, scale = 1.4826×MAD, SD fallback for effectively constant MAD, numerical floor max(1e−6, abs(median)×1e−6). Conventional z scores published for comparison. Threshold 4.5; variable flags are |deviation| ≥ threshold.
+- Forest: StandardScaler then IsolationForest (64 trees, 256 max samples, seed 42, one worker). Score = negative score_samples, higher more unusual; threshold is validation 98th percentile. Threshold constants in ml/model.py (change model/cache version when changing definitions). Scores are not probabilities.
+- PCA: training-scaled features, two components, full deterministic SVD. Projection only, not detection.
+- Holdout metrics: counts, sampled flagged minutes (5 × count), agreement, score quantiles, daily counts, coverage across first/last scored bins. No reliable labels, so no accuracy/false-positive claims. Consecutive either-model flags group only if exactly 300 s apart; missing or normal bins interrupt intervals. Point timestamps refer to bin ends. Actual duration is not known.
+- Published history: at most 7 days and 2016 scored bins/spacecraft, 12,000 total, 8 MiB. Coverage is fraction of expected bins between first and last published score, not full raw coverage. Only scores after validation cutoff are publicly shown. Daily cache stores trained models and fixed evaluation; model metadata appears in static JSON, no extra database storage. GitHub cache is best-effort, trusted default branch only, never committed; cache eviction triggers retraining. Failed ML does not block normal publication; existing model retained in cache, while a failed run publishes an explicit error or missing ML asset. Daily retraining can change scores for the same historical interval; results are not a permanent event ledger.
+- Current defaults are conservative, pending actual database inspection and live run. Training coverage, sensor changes and instrument problems can affect the model. No forecasts, operational alerts or storm probabilities.
+
+Local ML run (after migration, backend credentials only):
+```sh
+python -m pip install -r requirements-ml.txt
+python -m unittest discover -s tests
+python -m ml.publish frontend/public/ml.json
+```
+Synthetic test fixtures verify invariants; they are not published or treated as observed space weather.
 
 ## V0.2.2 Space Science Playground
 

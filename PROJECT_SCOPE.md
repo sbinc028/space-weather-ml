@@ -1,6 +1,6 @@
 # Space Weather ML — Project Scope
 
-**Status:** V0.2 deployed; V0.2.1 implementation added (deployment pending).  
+**Status:** V0.3 implementation; live deployment and acceptance pending.  
 **Goal:** Build a public, interactive space-weather monitoring and machine-learning portfolio application using industry-relevant tools and free hosting.
 
 ## 1. Mission and audience
