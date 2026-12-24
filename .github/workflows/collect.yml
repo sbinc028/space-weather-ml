@@ -84,6 +84,14 @@ jobs:
         with:
           path: .ml-cache
           key: swml-model-v030-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Update online ML and drift signals
+        if: steps.ml_deps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python -m ml.online_publish frontend/dist/online.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist
