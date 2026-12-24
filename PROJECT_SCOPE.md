@@ -1,6 +1,6 @@
 # Space Weather ML — Project Scope
 
-**Status:** V0.3 implementation; live deployment and acceptance pending.  
+**Status:** V0.4 patch implemented; live deployment and acceptance pending.  
 **Goal:** Build a public, interactive space-weather monitoring and machine-learning portfolio application using industry-relevant tools and free hosting.
 
 ## 1. Mission and audience
@@ -102,3 +102,8 @@ No native mobile app, paid hosting, commercial alerting, continuous low-latency 
 ## 8. To resolve during implementation, not before coding
 
 Confirm NOAA endpoints and retention/cadence; schema and free-tier sizing; static JSON publication strategy and cadence; labels and scoring for anomaly evaluation; archive thresholds; prediction horizons and Kp target sourcing. Choose the simplest secure implementation that meets the relevant version's acceptance gate.
+
+
+### V0.4 implementation decisions
+
+River 0.23.0 Half-Space Trees and ADWIN run after the existing optional batch ML job. State is persisted in a private, replace-in-place Supabase row, not Git or the browser. The existing bounded 14-day snapshot provides recoverable chronological features; overlapping windows are idempotent. Explicit bounded replay handles corrections and incompatible or lost state. A 30-minute eligibility delay reduces late revisions. Online JSON has independent failure handling and bounded publication; the public ML tab compares models and includes a synthetic learning lab. Thresholds remain experimental; V0.5 remains excluded.

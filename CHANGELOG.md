@@ -1,3 +1,11 @@
+# V0.4 — Online learning & drift detection
+
+- River Half-Space Trees, causal incremental scaling, independent spacecraft warm-up and ADWIN drift signals.
+- Private Supabase state with idempotent watermark, bounded correction recovery, chronological replay, and independent static online JSON.
+- Three-model comparison, adaptive reference visualization, online diagnostics and interactive synthetic learning lab; retain existing V0.3 inspector and PCA.
+- One additive migration; existing credentials, collection, V0.5 roadmap and free-tier architecture unchanged.
+- Conservative experimental threshold and explicit limitations; real deployment acceptance pending.
+
 # V0.3 — Statistical & ML anomaly detection
 
 - Bounded spacecraft-specific five-minute features, robust baseline, Isolation Forest, chronological holdout and training-fitted PCA.

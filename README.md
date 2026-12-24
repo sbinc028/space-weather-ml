@@ -1,7 +1,38 @@
-# Space Weather ML — V0.3
+# Space Weather ML — V0.4
 
 NOAA SWPC → Python 3.12 → Supabase PostgreSQL → Python JSON export → React / Plotly.js → GitHub Pages.
-No paid infrastructure. V0.3 adds pinned NumPy and scikit-learn dependencies to the optional ML publication job.
+No paid infrastructure. The optional ML publication job uses pinned NumPy, scikit-learn and River.
+
+## V0.4 incremental learning
+
+- Per spacecraft, reuse the seven causal V0.3 features. River Half-Space Trees: 10 trees, height 8, 288-sample reference window, seed 42. A score is withheld until 288 complete points have been learned (24 hours at full five-minute coverage, longer with gaps). Incremental work runs on the existing collection workflow, independently of V0.3 readiness.
+- Apply prior running min/max scaling in explicit feature order, clipping unseen extremes to [0,1] (constant features map to midpoint or edge). Score before updating the tree, scaler or descriptive reference. Learn all valid observations, including flagged points; this adapts to shifts but can absorb unusual conditions. Evolving extrema change feature coordinates, which can distort the tree's historical reference mass. Clipping also loses extreme magnitudes. These are experimental tradeoffs, not calibrated detection.
+- Configurable score threshold 0.99 in `ml/online.py` (change configuration version for semantic changes). Higher raw score means more unusual, not a probability. Conservative initial threshold was chosen using synthetic behavior, not optimized on real telemetry. It can miss isolated spikes; stable synthetic signals can flag. No reliable labels exist to measure real accuracy.
+- River ADWIN (delta 0.002, clock 16 samples) monitors speed scaled 250–850 km/s, log density 0–5, total field 0–30 nT (bounded to [0,1]), and binary flag frequency after warm-up. These fixed ranges avoid confusing adaptive scaling with drift. Signals detect mean changes, not physical causes or every distribution change; they do not automatically reset the anomaly model. An EWMA (alpha 0.02) is display-only, uses the prior reference and is distinct from HST.
+- Existing 14-day bounded snapshot is authoritative for recoverable data. Wait 30 minutes after bin completion before learning to reduce revisions. Atomic private row in `swml_online_state` holds complete model/preprocessor/drift state, watermark, configuration/version, and bounded score/signature journal. Overlaps do not relearn samples. Within the revisitable window, late/corrected or subsequently invalidated feature bins trigger a **reported deterministic rebuild** from the available 14-day snapshot. Boundary margin excludes the oldest 35 minutes from correction comparisons (rolling feature context may be incomplete). Later corrections outside the window cannot be recovered; gaps exceeding it are explicitly reported, and existing state continues if compatible. Missing/incompatible/corrupt state initializes via replay. Normal runs continue the saved state; no drift-triggered reset. A correction rebuild may forget learning older than 14 days. The durable table is service-role-only; its trusted pickle must never be supplied by a user, public cache or browser.
+- One replace-in-place row, max 6 MiB compressed / 8 MiB base64; actual size shown in diagnostics. PostgreSQL autovacuum reclaims old row versions. Monitor total database size using the existing collector diagnostics. No binary commits or GitHub cache reliance for online state. V0.3's existing cache is retained unchanged.
+- Online JSON is independent of batch JSON, at most 7 days / 2016 bins per spacecraft / 6000 total and 8 MiB; only numerical diagnostics, never state payload. Three-model timeline divides each score by its own threshold; not comparable probabilities. Compare matching scored bins, flag counts/minutes, agreement, coverage and score distributions. Daily independent chronological replay uses the current available window, paired only with batch holdout scores (after batch validation); timestamp gaps remain visible. Replay is bounded and may differ from long-running state with older learning. Model updates occur after scoring, with no future features.
+- Learning lab is a browser-only illustrative EWMA simulation, not production River and not NOAA data. No effect on state or parameters.
+
+Run deterministic synthetic feature scenarios locally: `python -m ml.synthetic`. With the pinned River configuration, 1200 synthetic bins per scenario (1180 missing scenario), first 288 warm-up:
+
+| Scenario | Scored | Flagged | ADWIN signals |
+|---|---:|---:|---|
+| Stable | 912 | 78 | flag rate: 1 |
+| Isolated spike | 912 | 28 | none |
+| Gradual drift | 912 | 80 | speed: 2, flag rate: 2 |
+| Sudden shift | 912 | 45 | speed: 1, flag rate: 1 |
+| Temporary disturbance | 912 | 34 | speed: 1 |
+| Missing bins | 892 | 68 | flag rate: 1; one gap |
+
+Synthetic feature scenarios are diagnostic, not instrument simulations or evidence of real-world accuracy. The isolated spike score increased but did not exceed the threshold. In the sudden shift, first speed drift signal occurred 39 samples after the shift. Flag rate can drift under stable physical conditions; do not treat it as a physical measurement.
+
+Local online job (apply migration first, use backend credentials only):
+```sh
+python -m ml.online_publish frontend/public/online.json
+```
+
+Actual NOAA history, quality and model readiness are reported on the first deployed run and in the dashboard. No live database credentials are packaged; real coverage could not be measured during development.
 
 ## V0.3 anomaly detection
 
